@@ -381,7 +381,6 @@ struct ScorepadView: View {
         }
         .accessibilityIdentifier("score.\(roundNumber).\(teamIndex)")
         .accessibilityLabel("\(team.name), Round \(roundNumber)")
-        .disabled(!round.includes(team.id))
         .accessibilityValue(points.map(String.init) ?? (round.includes(team.id) ? "Not scored" : "Did not play"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .overlay(alignment: .topLeading) {

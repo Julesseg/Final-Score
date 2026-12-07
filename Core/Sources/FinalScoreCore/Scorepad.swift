@@ -35,9 +35,10 @@ public struct Scorepad: Sendable {
 
     /// Opens the keypad on a Score, as an Override.
     public mutating func select(_ position: Position) {
-        guard match.round(position.round)?.includes(position.team) == true else { return }
+        guard let round = match.round(position.round),
+              match.teams.contains(where: { $0.id == position.team }) else { return }
         selection = position
-        typed = Override(points: match.round(position.round)?.points(for: position.team))
+        typed = Override(points: round.points(for: position.team))
     }
 
     // Every key lands the Score as typed: there is no confirm step.
@@ -93,11 +94,10 @@ public struct Scorepad: Sendable {
         return !match.isEnded && selection?.round == match.rounds.last?.id ? .newRound : .done
     }
 
-    /// Lands the selected Score — a Team left untouched gets an explicit 0,
-    /// never a blank — then takes the `nextStep`.
+    /// An untouched participating Team gets 0. An absent Team stays absent.
     public mutating func next() {
         guard let current = selection else { return }
-        land()
+        if match.round(current.round)?.includes(current.team) == true { land() }
         switch nextStep {
         case .nextTeam:
             teamAfterSelection.map { select(Position(round: current.round, team: $0)) }

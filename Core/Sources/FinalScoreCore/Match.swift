@@ -43,6 +43,7 @@ public struct Round: Codable, Hashable, Identifiable, Sendable {
     }
 
     mutating func setScore(_ points: Int, for team: Team.ID) {
+        absentTeams?.remove(team)
         if let index = scores.firstIndex(where: { $0.team == team }) {
             scores[index].points = points
         } else {
@@ -154,7 +155,8 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
 
     /// Records a Team's points for a Round, replacing any Score already there.
     public mutating func setScore(_ points: Int, for team: Team.ID, inRound round: Round.ID) {
-        guard let index = rounds.firstIndex(where: { $0.id == round }), rounds[index].includes(team) else { return }
+        guard teams.contains(where: { $0.id == team }),
+              let index = rounds.firstIndex(where: { $0.id == round }) else { return }
         rounds[index].setScore(points, for: team)
     }
 
