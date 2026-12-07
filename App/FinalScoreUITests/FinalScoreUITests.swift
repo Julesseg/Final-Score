@@ -1266,8 +1266,16 @@ final class FinalScoreUITests: XCTestCase {
         attachScreenshot(named: "Rematch offered, \(orientationName)")
         rematch.tap()
 
-        XCTAssertTrue(app.navigationBars["Belote"].waitForExistence(timeout: 5), "Setup opens on the same Game")
+        let setupBar = app.navigationBars.matching(identifier: "Belote")
+            .containing(.button, identifier: "startMatchButton").firstMatch
+        XCTAssertTrue(setupBar.waitForExistence(timeout: 5), "Setup opens on the same Game")
         XCTAssertTrue(app.buttons["player.Ada"].waitForExistence(timeout: 5))
+        if !XCUIDevice.shared.orientation.isLandscape {
+            attachScreenshot(named: "Rematch title before scroll, \(orientationName)")
+            dragContentUp()
+            XCTAssertTrue(setupBar.isHittable, "The setup title stays in the toolbar while scrolling")
+            attachScreenshot(named: "Rematch title after scroll, \(orientationName)")
+        }
         bringIntoReach(app.buttons["teamSeat.1.1"])
         XCTAssertEqual(seat(team: 0, slot: 0).label, "Ada")
         XCTAssertEqual(seat(team: 0, slot: 1).label, "Grace")
