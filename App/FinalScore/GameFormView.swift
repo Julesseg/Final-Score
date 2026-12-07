@@ -13,9 +13,12 @@ struct GameFormRequest: Identifiable {
 /// The custom Game form: every setting a Game has, as plain controls (ADR-0002).
 /// `GameDraft` keeps them coherent as they change, so Save only waits on a
 /// name no other Game goes by.
-struct GameFormView: View {
-    let games: GameLibrary
-    let editing: CustomGame.ID?
+struct GameFormView<MatchSections: View>: View {
+    private let title: String
+    private let validateName: ((GameDraft) -> Bool)?
+    private let lineupIsValid: Bool
+    private let onSave: (GameDraft) -> Void
+    private let matchSections: (GameDraft) -> MatchSections
     @State private var draft: GameDraft
     /// Typed rather than bound to the draft, so the field can be cleared on the
     /// way to another number.
@@ -27,25 +30,48 @@ struct GameFormView: View {
     private enum Field: Hashable { case name, pointsStep, target, quickScore }
     @Environment(\.dismiss) private var dismiss
 
-    init(games: GameLibrary, request: GameFormRequest) {
-        self.games = games
-        editing = request.editing
-        _pointsStepText = State(initialValue: request.draft.pointsStep.map(String.init) ?? "")
-        _draft = State(initialValue: request.draft)
-        _targetText = State(initialValue: request.draft.endCondition.target.map(String.init) ?? "")
+    init(
+        draft: GameDraft, title: String, lineupIsValid: Bool = true,
+        validateName: ((GameDraft) -> Bool)? = nil,
+        onSave: @escaping (GameDraft) -> Void,
+        @ViewBuilder matchSections: @escaping (GameDraft) -> MatchSections
+    ) {
+        self.title = title
+        self.validateName = validateName
+        self.lineupIsValid = lineupIsValid
+        self.onSave = onSave
+        self.matchSections = matchSections
+        _draft = State(initialValue: draft)
+        _pointsStepText = State(initialValue: draft.pointsStep.map(String.init) ?? "")
+        _targetText = State(initialValue: draft.endCondition.target.map(String.init) ?? "")
+    }
+
+    init(games: GameLibrary, request: GameFormRequest) where MatchSections == EmptyView {
+        self.init(draft: request.draft, title: request.editing == nil ? "New Game" : "Edit Game",
+                  validateName: { games.canSave($0, replacing: request.editing) }) { draft in
+            if let editing = request.editing {
+                games.update(editing, to: draft)
+            } else {
+                games.add(draft)
+            }
+        } matchSections: { _ in EmptyView() }
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                identitySection
-                playersSection
+                if validateName != nil {
+                    identitySection
+                    playersSection
+                } else {
+                    matchSections(draft)
+                }
                 scoringSection
                 endSection
                 quickScoresSection
             }
             .accessibilityIdentifier("gameForm")
-            .navigationTitle(editing == nil ? "New Game" : "Edit Game")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -108,7 +134,7 @@ struct GameFormView: View {
                 }
             }
         } footer: {
-            if draft.hasName, !games.canSave(draft, replacing: editing) {
+            if draft.hasName, validateName?(draft) == false {
                 Text("Another Game already goes by this name.")
             }
         }
@@ -146,12 +172,14 @@ struct GameFormView: View {
 
     private var scoringSection: some View {
         Section {
-            Picker("Structure", selection: $draft.structure) {
-                Text("Rounds").tag(Game.Structure.rounds)
-                Text("Tally").tag(Game.Structure.tally)
+            if validateName != nil {
+                Picker("Structure", selection: $draft.structure) {
+                    Text("Rounds").tag(Game.Structure.rounds)
+                    Text("Tally").tag(Game.Structure.tally)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("structurePicker")
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("structurePicker")
             Picker("Wins", selection: $draft.direction) {
                 Text("Highest Total").tag(Game.Direction.highWins)
                 Text("Lowest Total").tag(Game.Direction.lowWins)
@@ -252,7 +280,8 @@ struct GameFormView: View {
     /// A name no other Game goes by, and a Target Total that is really typed:
     /// a field left blank or at 0 would save a target other than the one shown.
     private var canSave: Bool {
-        games.canSave(draft, replacing: editing) && hasTarget && hasPointsStep
+        lineupIsValid && validateName?(draft) != false && hasTarget && hasPointsStep
+            && (newQuickScore.isEmpty || Int(newQuickScore.trimmingCharacters(in: .whitespaces)) != nil)
     }
 
     private var hasPointsStep: Bool {
@@ -321,11 +350,10 @@ struct GameFormView: View {
     }
 
     private func save() {
-        if let editing {
-            games.update(editing, to: draft)
-        } else {
-            games.add(draft)
+        if let points = Int(newQuickScore.trimmingCharacters(in: .whitespaces)) {
+            draft.addQuickScore(points)
         }
+        onSave(draft)
         dismiss()
     }
 
@@ -349,13 +377,13 @@ struct GameFormView: View {
 
     /// The SF Symbols a custom Game can wear: the built-ins' own, and more
     /// for the tables they don't cover.
-    private static let symbols = [
+    private static var symbols: [String] { [
         "suit.heart.fill", "suit.club.fill", "suit.spade.fill", "suit.diamond.fill",
         "crown.fill", "square.grid.3x3.fill", "textformat.abc", "plusminus",
         "dice.fill", "die.face.5.fill", "star.fill", "trophy.fill",
         "flag.checkered", "target", "puzzlepiece.fill", "gamecontroller.fill",
         "bolt.fill", "flame.fill", "leaf.fill", "sparkles",
-    ]
+    ] }
 }
 
 private extension Game.EndCondition {

@@ -113,19 +113,43 @@ struct GameSymbol: View {
 
 /// The Game's symbol and name, in place of a plain title over a Match.
 struct GameTitle: ToolbarContent {
-    let game: Game
+    let match: Match
+    let roster: PlayerLibrary
+    let onSave: (MatchLineup, GameDraft) -> Void
+    @State private var isEditing = false
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Label {
-                Text(game.name).font(.headline)
-            } icon: {
-                Image(systemName: game.symbol)
-                    .foregroundStyle(game.accent.color)
+            if match.isEnded {
+                title
+            } else {
+                Button {
+                    isEditing = true
+                } label: {
+                    HStack(spacing: 4) {
+                        title
+                        Image(systemName: "chevron.down").font(.caption2.bold())
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Match Settings")
+                .accessibilityIdentifier("matchSettingsButton")
+                .sheet(isPresented: $isEditing) {
+                    MatchSettingsView(match: match, roster: roster, onSave: onSave)
+                }
             }
-            .labelStyle(.titleAndIcon)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
         }
+    }
+
+    private var title: some View {
+        Label {
+            Text(match.game.name).font(.headline)
+        } icon: {
+            Image(systemName: match.game.symbol)
+                .foregroundStyle(match.game.accent.color)
+        }
+        .labelStyle(.titleAndIcon)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

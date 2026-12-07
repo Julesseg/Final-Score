@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import OSLog
 import FinalScoreCore
@@ -18,8 +19,8 @@ final class PlayerLibrary {
 
     /// The new Player, or the one already going by that name; nil for a blank
     /// name.
-    func add(named name: String) -> Player? {
-        attempt("add a Player") { _ = try store.add(named: name) }
+    func add(named name: String, id: Player.ID = UUID()) -> Player? {
+        attempt("add a Player") { _ = try store.add(named: name, id: id) }
         players = store.players
         // Looked up rather than returned, so a Player whose write failed is
         // still the one handed back.

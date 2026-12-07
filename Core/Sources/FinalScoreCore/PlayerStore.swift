@@ -54,13 +54,13 @@ public final class PlayerStore {
     /// Adds a Player to the Roster, or finds the one already going by that
     /// name, ignoring case — typing "ada" for Ada is picking Ada, not meeting
     /// someone new. A blank name adds nobody.
-    public func add(named name: String) throws -> Player? {
+    public func add(named name: String, id: Player.ID = UUID()) throws -> Player? {
         let name = Self.tidy(name)
         guard !name.isEmpty else { return nil }
-        if let existing = player(named: name) {
+        if let existing = player(named: name) ?? players.first(where: { $0.id == id }) {
             return existing
         }
-        let player = Player(name: name)
+        let player = Player(id: id, name: name)
         players = Self.alphabetical(players + [player])
         try write()
         return player

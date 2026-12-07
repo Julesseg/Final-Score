@@ -22,7 +22,7 @@ _Avoid_: session, game, play
 **Team**:
 The unit a Score belongs to — one or more Players, and the thing a column of the
 scorepad represents. Most Games give every Player a Team of one; partnership
-games group them. Composed once at Match setup and fixed for the whole Match.
+games group them. Composed at Match setup. A Team keeps its Scores when a substitute joins it.
 Teams stay out of the UI unless the Game asks for them.
 _Avoid_: side, pair, partnership, column, scorer
 
@@ -48,7 +48,7 @@ _Avoid_: turn order, player order, rotation
 
 **Rotation**:
 Which way the deal passes around the table — clockwise, to the next seat in the
-Seating order, or counter-clockwise, to the previous one. Set at Match setup.
+Seating order, or counter-clockwise, to the previous one. Set at Match setup and adjustable during play.
 _Avoid_: direction (Direction is whether the highest or lowest Total wins)
 
 ### Scoring

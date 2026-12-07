@@ -44,6 +44,13 @@ struct LeaderboardView: View {
                         Text("Includes scores entered so far. Some Teams have not scored this Round yet.")
                     }
                 }
+                if !match.departedTeams.isEmpty {
+                    Section("Left the Match") {
+                        ForEach(match.departedTeams) { team in
+                            LabeledContent(team.name, value: match.total(for: team.id).formatted())
+                        }
+                    }
+                }
             }
             .navigationTitle("Leaderboard")
             .navigationBarTitleDisplayMode(.inline)

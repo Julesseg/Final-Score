@@ -16,6 +16,17 @@ public struct Score: Codable, Hashable, Sendable {
 public struct Round: Codable, Hashable, Identifiable, Sendable {
     public let id: UUID
     public private(set) var scores: [Score]
+    private var absentTeams: Set<Team.ID>?
+
+    public func includes(_ team: Team.ID) -> Bool {
+        absentTeams?.contains(team) != true
+    }
+
+    mutating func markAbsent(_ team: Team.ID) {
+        if absentTeams == nil { absentTeams = [] }
+        absentTeams?.insert(team)
+    }
+
     /// The Player who deals this Round; nil in a Game that doesn't track the
     /// Dealer.
     public internal(set) var dealer: Player.ID?
@@ -47,8 +58,10 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
     /// When setup finished and the scorepad opened. What "newest" means when
     /// Matches are listed.
     public let startedAt: Date
-    public let game: Game
+    public private(set) var game: Game
     public private(set) var teams: [Team]
+    public private(set) var departedTeams: [Team] = []
+    public private(set) var departedPlayers: [Player] = []
     internal private(set) var teamAccentOrder: [Team.ID]?
     /// Where everyone sits and which way the deal passes; nil in a Game that
     /// doesn't track the Dealer.
@@ -89,6 +102,8 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
         startedAt = try container.decode(Date.self, forKey: .startedAt)
         game = try container.decode(Game.self, forKey: .game)
         teams = try container.decode([Team].self, forKey: .teams)
+        departedTeams = try container.decodeIfPresent([Team].self, forKey: .departedTeams) ?? []
+        departedPlayers = try container.decodeIfPresent([Player].self, forKey: .departedPlayers) ?? []
         teamAccentOrder = try container.decodeIfPresent([Team.ID].self, forKey: .teamAccentOrder)
         seating = try container.decodeIfPresent(Seating.self, forKey: .seating)
         rounds = try container.decode([Round].self, forKey: .rounds)
@@ -96,9 +111,50 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
         endedAt = try container.decodeIfPresent(Date.self, forKey: .endedAt)
     }
 
+    public mutating func updateSettings(lineup: MatchLineup, rules: GameDraft) {
+        guard !isEnded, rules.structure == game.structure, lineup.isValid, lineup.belongs(to: self) else { return }
+        game.direction = rules.direction
+        game.endCondition = rules.endCondition
+        game.quickScores = rules.quickScores
+        game.pointsStep = rules.pointsStep
+        game.allowsNegative = rules.allowsNegative
+        game.tracksDealer = game.structure == .rounds && rules.tracksDealer
+
+        let nextTeams = lineup.teams.filter { !$0.players.isEmpty }
+        if nextTeams != teams {
+            let nextIDs = Set(nextTeams.map(\.id))
+            departedTeams.removeAll { nextIDs.contains($0.id) }
+            departedTeams += teams.filter { !nextIDs.contains($0.id) }
+            let nextPlayers = Set(nextTeams.flatMap(\.players).map(\.id))
+            departedPlayers.removeAll { nextPlayers.contains($0.id) }
+            departedPlayers += players.filter { !nextPlayers.contains($0.id) }
+
+            var accents = teamAccentOrder ?? teams.map(\.id)
+            let joining = nextTeams.filter { team in !teams.contains { $0.id == team.id } }
+            let lastIsComplete = rounds.last.map { unscoredTeams(in: $0).isEmpty } ?? false
+            let completed = rounds.indices.dropLast(lastIsComplete ? 0 : 1)
+            for team in joining {
+                if !accents.contains(team.id) { accents.append(team.id) }
+                for index in completed where rounds[index].points(for: team.id) == nil {
+                    rounds[index].markAbsent(team.id)
+                }
+            }
+            teamAccentOrder = accents
+            teams = nextTeams
+        }
+
+        let order = nextTeams == lineup.originalTeams ? seating?.order : nil
+        seating = game.tracksDealer
+            ? Seating(order: order ?? alternatingSeats.map(\.id), rotation: lineup.rotation)
+            : nil
+        if let last = rounds.indices.last, rounds[last].dealer == nil {
+            rounds[last].dealer = seating?.order.first
+        }
+    }
+
     /// Records a Team's points for a Round, replacing any Score already there.
     public mutating func setScore(_ points: Int, for team: Team.ID, inRound round: Round.ID) {
-        guard let index = rounds.firstIndex(where: { $0.id == round }) else { return }
+        guard let index = rounds.firstIndex(where: { $0.id == round }), rounds[index].includes(team) else { return }
         rounds[index].setScore(points, for: team)
     }
 
@@ -160,6 +216,10 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
+    public func team(id: Team.ID) -> Team? {
+        teams.first { $0.id == id } ?? departedTeams.first { $0.id == id }
+    }
+
     public func round(_ id: Round.ID) -> Round? {
         rounds.first { $0.id == id }
     }
@@ -177,7 +237,7 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
     public mutating func startNewRound() {
         guard game.structure == .rounds else { return }
         zeroUnscoredTeamsInLastRound()
-        let dealer = rounds.last?.dealer.flatMap { seating?.dealer(after: $0) }
+        let dealer = rounds.last?.dealer.flatMap { seating?.dealer(after: $0) } ?? seating?.order.first
         rounds.append(Round(dealer: dealer))
     }
 
@@ -210,7 +270,9 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
     /// The Teams whose Total is best under the Game's Direction — several when
     /// level, none before the first Score.
     public var leaders: [Team] {
-        guard !tallyScores.isEmpty || rounds.contains(where: { !$0.scores.isEmpty }) else { return [] }
+        let active = Set(teams.map(\.id))
+        guard tallyScores.contains(where: { active.contains($0.team) })
+                || rounds.contains(where: { $0.scores.contains { active.contains($0.team) } }) else { return [] }
         let totals = teams.map { total(for: $0.id) }
         let best = switch game.direction {
         case .highWins: totals.max()
@@ -227,8 +289,7 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
 
     /// Whether some, but not all, Teams have a Score in this Round.
     public func isPartlyFilled(_ round: Round) -> Bool {
-        let scored = teams.count - unscoredTeams(in: round).count
-        return scored > 0 && scored < teams.count
+        teams.contains { round.points(for: $0.id) != nil } && !unscoredTeams(in: round).isEmpty
     }
 
     /// Whether the Totals are missing Scores from a partly filled Round.
@@ -238,7 +299,7 @@ public struct Match: Codable, Hashable, Identifiable, Sendable {
 
     /// The Teams with no Score yet in this Round, in column order.
     public func unscoredTeams(in round: Round) -> [Team] {
-        teams.filter { round.points(for: $0.id) == nil }
+        teams.filter { round.includes($0.id) && round.points(for: $0.id) == nil }
     }
 
     private mutating func zeroUnscoredTeamsInLastRound() {

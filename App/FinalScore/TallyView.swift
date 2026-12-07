@@ -7,6 +7,7 @@ import FinalScoreCore
 /// is `TallyPad`'s business, in Core. Each Team's card wears its own colour.
 struct TallyView: View {
     @Binding var match: Match
+    let roster: PlayerLibrary
     /// Sets up a Rematch of the Match, once it is ended.
     let onRematch: () -> Void
     @State private var pad: TallyPad
@@ -16,7 +17,8 @@ struct TallyView: View {
     @State private var isShowingHistory = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
-    init(match: Binding<Match>, onRematch: @escaping () -> Void) {
+    init(match: Binding<Match>, roster: PlayerLibrary, onRematch: @escaping () -> Void) {
+        self.roster = roster
         _match = match
         self.onRematch = onRematch
         _pad = State(initialValue: TallyPad(match: match.wrappedValue))
@@ -36,7 +38,9 @@ struct TallyView: View {
         .navigationTitle(pad.match.game.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            GameTitle(game: pad.match.game)
+            GameTitle(match: pad.match, roster: roster) { lineup, rules in
+                pad.updateSettings(lineup: lineup, rules: rules)
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Leaderboard", systemImage: "list.number") { isShowingLeaderboard = true }
                     .accessibilityIdentifier("leaderboardButton")
@@ -213,7 +217,7 @@ struct TallyView: View {
 
     private func historyRow(at index: Int) -> some View {
         let score = pad.match.tallyScores[index]
-        let name = teams.first { $0.id == score.team }?.name ?? ""
+        let name = pad.match.team(id: score.team)?.name ?? ""
         let points = score.points.formatted(.number.sign(strategy: .always()))
         let isSelected = pad.selection == .recorded(index)
         return Button {
@@ -263,7 +267,7 @@ struct TallyView: View {
 
     /// "Add to Grace" on a new Score, and the Team alone on one being corrected.
     private var keypadTitle: String {
-        let name = pad.selectedTeam.flatMap { id in teams.first { $0.id == id } }?.name ?? ""
+        let name = pad.selectedTeam.flatMap { pad.match.team(id: $0) }?.name ?? ""
         return pad.isAddingScore ? "Add to \(name)" : name
     }
 }

@@ -131,6 +131,13 @@ public struct TallyPad: Sendable {
         match.end()
     }
 
+    public mutating func updateSettings(lineup: MatchLineup, rules: GameDraft) {
+        match.updateSettings(lineup: lineup, rules: rules)
+        if let selectedTeam, !match.teams.contains(where: { $0.id == selectedTeam }) {
+            deselect()
+        }
+    }
+
     /// What the selected Score currently adds to its Team's Total.
     private var landedPoints: Int {
         guard case .recorded(let index) = selection else { return 0 }
