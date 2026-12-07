@@ -1,0 +1,32 @@
+[
+  {
+    "pr": 54,
+    "title": "feat(scorepad): edit earlier rounds for late arrivals",
+    "sha": "b65fedf",
+    "time": "2026-12-07T22:54:58.192Z"
+  },
+  {
+    "pr": 53,
+    "title": "feat(app): edit players and settings during a match",
+    "sha": "40769d3",
+    "time": "2026-12-07T19:02:20.887Z"
+  },
+  {
+    "pr": 52,
+    "title": "fix(app): keep the rematch title in the toolbar",
+    "sha": "3676042",
+    "time": "2026-12-07T18:53:26.752Z"
+  },
+  {
+    "pr": 50,
+    "title": "feat(app): adapt score keypads to available space",
+    "sha": "2ca4d51",
+    "time": "2026-11-17T02:25:26.602Z"
+  },
+  {
+    "pr": 51,
+    "title": "feat(app): reorder scorepad columns during a match",
+    "sha": "4090e44",
+    "time": "2026-11-16T20:59:08.668Z"
+  }
+]
