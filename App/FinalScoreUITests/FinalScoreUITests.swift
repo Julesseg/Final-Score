@@ -516,11 +516,15 @@ final class FinalScoreUITests: XCTestCase {
                 }
                 lastSample = "\(identifier): \(button.frame), viewport: \(viewport)"
                 guard viewport.contains(button.frame), button.frame.width >= 44,
-                      button.frame.height >= 44, self.app.buttons[identifier].isHittable else { return false }
+                      button.frame.height >= 44 else { return false }
             }
             return true
         }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: app)], timeout: 5), .completed, lastSample)
+        for identifier in identifiers {
+            let key = app.buttons[identifier]
+            XCTAssertTrue(key.isHittable || key.wait(for: \.isHittable, toEqual: true, timeout: 5), "\(identifier) must be hittable")
+        }
     }
 
     private func assertKeypadPlacement(usesSidebar: Bool) {
