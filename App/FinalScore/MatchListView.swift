@@ -51,8 +51,8 @@ struct MatchListView: View {
                     // finished one's.
                     Group {
                         switch match.game.structure {
-                        case .rounds: ScorepadView(match: binding, onRematch: rematch)
-                        case .tally: TallyView(match: binding, onRematch: rematch)
+                        case .rounds: ScorepadView(match: binding, roster: roster, onRematch: rematch)
+                        case .tally: TallyView(match: binding, roster: roster, onRematch: rematch)
                         }
                     }
                     .id(id)

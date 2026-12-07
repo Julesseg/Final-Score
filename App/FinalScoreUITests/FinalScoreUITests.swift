@@ -6,6 +6,79 @@ import XCTest
 final class FinalScoreUITests: XCTestCase {
     private lazy var app = XCUIApplication()
 
+    func testSettingsAdjustPlayersAndRulesDuringRounds() {
+        launch()
+        startMatch("Skyjo", players: ["Ada", "Grace"])
+        attachScreenshot(named: "After Skyjo")
+        press("7", "next", "3", "next")
+        tap("matchSettingsButton", "Remove Ada")
+        XCTAssertFalse(app.buttons["saveGameButton"].isEnabled)
+        attachScreenshot(named: "Lineup needs a second player")
+        addNewMatchPlayer("Linus")
+        tap("directionPicker", "Highest Total", "saveGameButton")
+        XCTAssertTrue(app.staticTexts["teamName.1"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["teamName.0"].label, "Grace")
+        XCTAssertEqual(app.staticTexts["teamName.1"].label, "Linus")
+        XCTAssertEqual(app.buttons["score.1.1"].value as? String, "Did not play")
+        XCTAssertEqual(total(0), "3")
+        tap("leaderboardButton")
+        XCTAssertEqual(element("leaderboardRow.0").label, "Rank 1, Grace, 3 points")
+        XCTAssertTrue(app.staticTexts["Left the Match"].exists)
+        attachScreenshot(named: "Standings after Ada left")
+        tap("closeLeaderboardButton", "matchSettingsButton", "Add Player", "Ada", "saveGameButton")
+        XCTAssertEqual(total(2), "7")
+        app.terminate()
+        app.launch()
+        tap("matchRow")
+        XCTAssertEqual(total(2), "7")
+        XCTAssertEqual(app.staticTexts["teamName.2"].label, "Ada")
+    }
+
+    func testSettingsKeepDepartedTallyHistory() {
+        launch()
+        startMatch("Points", players: ["Ada", "Grace"])
+        attachScreenshot(named: "After Points")
+        tap("plus.0", "matchSettingsButton", "Remove Ada", "cancelGameButton")
+        XCTAssertEqual(total(0), "1")
+        tap("matchSettingsButton")
+        addNewMatchPlayer("Linus")
+        tap("Remove Ada")
+        attachScreenshot(named: "Edit tally settings")
+        tap("saveGameButton")
+        XCTAssertEqual(app.staticTexts["teamName.0"].label, "Grace")
+        XCTAssertEqual(total(1), "0")
+        let history = element("history")
+        scrollToReveal(history)
+        history.tap()
+        XCTAssertEqual(app.buttons["history.0"].label, "Ada")
+        XCTAssertEqual(app.buttons["history.0"].value as? String, "+1")
+        attachScreenshot(named: "Departed player in tally history")
+    }
+
+    func testSettingsSubstituteAPartnerWithoutChangingTheTeamScore() {
+        launch()
+        startMatch("Belote", players: ["Ada", "Grace", "Linus", "Marie"])
+        press("8")
+        tap("matchSettingsButton", "Remove Ada")
+        addNewMatchPlayer("Sam", using: "Add Player to Team 1")
+        attachScreenshot(named: "Substitute on a partnership")
+        tap("saveGameButton")
+        XCTAssertEqual(app.staticTexts["teamName.0"].label, "Sam & Linus")
+        XCTAssertEqual(total(0), "8")
+        press("2")
+        XCTAssertEqual(total(0), "82")
+    }
+
+    private func addNewMatchPlayer(_ name: String, using button: String = "Add Player") {
+        tap(button)
+        let field = app.textFields["Name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(name)
+        attachScreenshot(named: "Choose or add a player")
+        tap("Add")
+    }
+
     func testDraggingANameInsertsTheColumnAndPreservesScoresDealersAndEntry() {
         launch()
         startMatch("Skyjo", players: ["Ada", "Grace", "Linus"])

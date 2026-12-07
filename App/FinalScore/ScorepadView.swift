@@ -11,6 +11,7 @@ import FinalScoreCore
 /// across the table.
 struct ScorepadView: View {
     @Binding var match: Match
+    let roster: PlayerLibrary
     /// Sets up a Rematch of the Match, once it is ended.
     let onRematch: () -> Void
     @State private var scorepad: Scorepad
@@ -29,7 +30,8 @@ struct ScorepadView: View {
         let translation: CGSize
     }
 
-    init(match: Binding<Match>, onRematch: @escaping () -> Void) {
+    init(match: Binding<Match>, roster: PlayerLibrary, onRematch: @escaping () -> Void) {
+        self.roster = roster
         _match = match
         self.onRematch = onRematch
         _scorepad = State(initialValue: Scorepad(match: match.wrappedValue))
@@ -49,7 +51,9 @@ struct ScorepadView: View {
         .navigationTitle(game.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            GameTitle(game: game)
+            GameTitle(match: scorepad.match, roster: roster) { lineup, rules in
+                scorepad.updateSettings(lineup: lineup, rules: rules)
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Leaderboard", systemImage: "list.number") { isShowingLeaderboard = true }
                     .accessibilityIdentifier("leaderboardButton")
@@ -277,10 +281,15 @@ struct ScorepadView: View {
 
     private func row(_ round: Round, number: Int, columnWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
-            Text("\(number)")
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(scorepad.match.isPartlyFilled(round) ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                .frame(width: Self.roundColumnWidth)
+            VStack(spacing: 0) {
+                Text("\(number)")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(scorepad.match.isPartlyFilled(round) ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                if let dealer = scorepad.match.departedPlayers.first(where: { $0.id == round.dealer }) {
+                    dealerBadge(dealer, in: round, roundNumber: number)
+                }
+            }
+            .frame(width: Self.roundColumnWidth)
             ForEach(Array(teams.enumerated()), id: \.element.id) { index, team in
                 score(of: team, in: round, roundNumber: number, teamIndex: index)
                     .frame(width: columnWidth)
@@ -342,6 +351,8 @@ struct ScorepadView: View {
             Group {
                 if let points {
                     Text("\(points)")
+                } else if !round.includes(team.id) {
+                    Text("–").foregroundStyle(.tertiary)
                 } else if isSelected {
                     Text("0").foregroundStyle(.tertiary)
                 } else {
@@ -370,7 +381,8 @@ struct ScorepadView: View {
         }
         .accessibilityIdentifier("score.\(roundNumber).\(teamIndex)")
         .accessibilityLabel("\(team.name), Round \(roundNumber)")
-        .accessibilityValue(points.map(String.init) ?? "Not scored")
+        .disabled(!round.includes(team.id))
+        .accessibilityValue(points.map(String.init) ?? (round.includes(team.id) ? "Not scored" : "Did not play"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .overlay(alignment: .topLeading) {
             if let dealer = team.players.first(where: { $0.id == round.dealer }) {
@@ -388,7 +400,7 @@ struct ScorepadView: View {
         )
         return Menu {
             Picker("Who deals Round \(roundNumber)?", selection: choice) {
-                ForEach(scorepad.match.players) { player in
+                ForEach(scorepad.match.players + scorepad.match.departedPlayers.filter { $0.id == dealer.id }) { player in
                     Text(player.name).tag(player.id)
                 }
             }
@@ -402,6 +414,7 @@ struct ScorepadView: View {
                 .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
+        .disabled(scorepad.match.seating == nil)
         .accessibilityIdentifier("dealer.\(roundNumber)")
         .accessibilityLabel("Dealer, Round \(roundNumber)")
         .accessibilityValue(dealer.name)

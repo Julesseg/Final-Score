@@ -35,6 +35,7 @@ public struct Scorepad: Sendable {
 
     /// Opens the keypad on a Score, as an Override.
     public mutating func select(_ position: Position) {
+        guard match.round(position.round)?.includes(position.team) == true else { return }
         selection = position
         typed = Override(points: match.round(position.round)?.points(for: position.team))
     }
@@ -142,16 +143,24 @@ public struct Scorepad: Sendable {
         match.setDealer(player, inRound: round)
     }
 
+    public mutating func updateSettings(lineup: MatchLineup, rules: GameDraft) {
+        match.updateSettings(lineup: lineup, rules: rules)
+        if let selection, !match.teams.contains(where: { $0.id == selection.team }) {
+            deselect()
+            openRoundInPlay()
+        }
+    }
+
     public mutating func moveTeam(_ team: Team.ID, to destination: Int) {
         match.moveTeam(team, to: destination)
     }
 
     private var teamAfterSelection: Team.ID? {
         guard let selection,
-              let index = match.teams.firstIndex(where: { $0.id == selection.team }),
-              index + 1 < match.teams.count
+              let round = match.round(selection.round),
+              let index = match.teams.firstIndex(where: { $0.id == selection.team })
         else { return nil }
-        return match.teams[index + 1].id
+        return match.teams.dropFirst(index + 1).first { round.includes($0.id) }?.id
     }
 
     private mutating func land() {
@@ -162,7 +171,7 @@ public struct Scorepad: Sendable {
     /// Opens the keypad on the first Team still unscored in the last Round.
     private mutating func openRoundInPlay() {
         guard let round = match.rounds.last,
-              let team = match.teams.first(where: { round.points(for: $0.id) == nil })
+              let team = match.unscoredTeams(in: round).first
         else { return }
         select(Position(round: round.id, team: team.id))
     }

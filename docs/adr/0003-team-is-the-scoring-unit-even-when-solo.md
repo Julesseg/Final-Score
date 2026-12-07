@@ -14,8 +14,9 @@ degenerate for five of the seven built-in Games. The UI hides Teams entirely
 unless the Game declares `teamPlay: .teams(of:)`, so the indirection never
 reaches the user.
 
-Teams are composed once at Match setup and are fixed for its duration. Games
-where partnerships re-form every deal — Tarot's taker-versus-defenders, Barbu —
+Teams are composed at Match setup. Players can join or leave during play. A
+substitute joins an existing partnership at its current Total. A returning solo
+Player resumes their own Total. Games where partnerships re-form every deal — Tarot's taker-versus-defenders, Barbu —
 are therefore modelled with individual columns and the Override rather than with
 per-Round teams, which would have put a "who took it" step inside every single
 round and defeated the point of the app.
