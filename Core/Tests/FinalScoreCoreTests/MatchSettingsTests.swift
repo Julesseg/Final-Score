@@ -73,6 +73,38 @@ struct MatchSettingsTests {
         #expect(pad.match.rounds[1].includes(pad.match.teams[2].id))
     }
 
+    @Test func backfillingAnAbsentTeamOnlyChangesTheEditedRound() throws {
+        let teams = players.prefix(2).map { Team(players: [$0]) }
+        var pad = Scorepad(match: Match(game: .skyjo, teams: teams))
+        pad.type(7)
+        pad.startNewRound()
+        pad.startNewRound()
+        var lineup = MatchLineup(pad.match)
+        lineup.add(players[2])
+        pad.updateSettings(lineup: lineup, rules: GameDraft(game: .skyjo))
+
+        let saved = try JSONEncoder().encode(pad.match)
+        pad = Scorepad(match: try JSONDecoder().decode(Match.self, from: saved))
+        let joining = try #require(pad.match.teams.last?.id)
+        let first = pad.match.rounds[0].id
+        let position = Scorepad.Position(round: first, team: joining)
+        let before = pad.match
+        pad.select(position)
+        #expect(pad.selection == position)
+        pad.next()
+        #expect(pad.match == before)
+
+        pad.select(position)
+        pad.type(0)
+        #expect(pad.match.rounds[0].includes(joining))
+        #expect(pad.match.rounds[0].points(for: joining) == 0)
+        pad.type(6)
+        #expect(pad.match.total(for: joining) == 6)
+        #expect(pad.match.rounds[0].points(for: teams[0].id) == 7)
+        #expect(pad.match.rounds.dropFirst() == before.rounds.dropFirst())
+        #expect(!pad.match.totalsArePartial)
+    }
+
     @Test func aSubstituteTakesTheVacatedSeatAndTheTeamKeepsItsScore() {
         let teams = [Team(players: [players[0], players[2]]), Team(players: [players[1], players[3]])]
         var pad = Scorepad(match: Match(game: .belote, teams: teams,

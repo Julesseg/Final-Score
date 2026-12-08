@@ -25,11 +25,17 @@ final class FinalScoreUITests: XCTestCase {
         XCTAssertEqual(element("leaderboardRow.0").label, "Rank 1, Grace, 3 points")
         XCTAssertTrue(app.staticTexts["Left the Match"].exists)
         attachScreenshot(named: "Standings after Ada left")
-        tap("closeLeaderboardButton", "matchSettingsButton", "Add Player", "Ada", "saveGameButton")
+        tap("closeLeaderboardButton", "score.1.1")
+        press("5", "next")
+        XCTAssertEqual(app.buttons["score.1.1"].value as? String, "5")
+        XCTAssertEqual(total(1), "5")
+        attachScreenshot(named: "Late arrival’s score in Round 1")
+        tap("matchSettingsButton", "Add Player", "Ada", "saveGameButton")
         XCTAssertEqual(total(2), "7")
         app.terminate()
         app.launch()
         tap("matchRow")
+        XCTAssertEqual(app.buttons["score.1.1"].value as? String, "5")
         XCTAssertEqual(total(2), "7")
         XCTAssertEqual(app.staticTexts["teamName.2"].label, "Ada")
     }
@@ -510,11 +516,15 @@ final class FinalScoreUITests: XCTestCase {
                 }
                 lastSample = "\(identifier): \(button.frame), viewport: \(viewport)"
                 guard viewport.contains(button.frame), button.frame.width >= 44,
-                      button.frame.height >= 44, self.app.buttons[identifier].isHittable else { return false }
+                      button.frame.height >= 44 else { return false }
             }
             return true
         }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: app)], timeout: 5), .completed, lastSample)
+        for identifier in identifiers {
+            let key = app.buttons[identifier]
+            XCTAssertTrue(key.isHittable || key.wait(for: \.isHittable, toEqual: true, timeout: 5), "\(identifier) must be hittable")
+        }
     }
 
     private func assertKeypadPlacement(usesSidebar: Bool) {
