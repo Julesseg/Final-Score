@@ -253,7 +253,7 @@ final class FinalScoreUITests: XCTestCase {
             assertSimultaneousKeypads(stacked: false, lastQuickScore: 12)
             XCTAssertEqual(element("keypadDisplay").label, "2")
             attachScreenshot(named: "Both iPad keypads side by side after rotating back")
-            press("next")
+            press("next", "0")
             XCTAssertEqual(app.buttons["key.next"].label, "New Round")
             XCTAssertEqual(app.buttons["key.next"].frame.minX, app.buttons["key.1"].frame.minX, accuracy: 1)
             XCTAssertEqual(app.buttons["key.next"].frame.maxX, app.buttons["key.plusOne"].frame.maxX, accuracy: 1)
@@ -463,7 +463,7 @@ final class FinalScoreUITests: XCTestCase {
         launch()
         startMatch("Tarot", players: ["Ada", "Grace", "Linus"])
         assertSelectedScoreIsVisible("score.1.0")
-        press("next", "next", "next")
+        press("next", "next", "0", "next")
         assertSelectedScoreIsVisible("score.2.0")
         assertKeypadPlacement(usesSidebar: false)
         assertKeypadFillsItsWidth()
@@ -561,7 +561,8 @@ final class FinalScoreUITests: XCTestCase {
             guard next.exists, teamName.exists, total.exists, header.allSatisfy(\.exists) else { return false }
             let top = header.map(\.frame.minY).min()!
             let bottom = next.frame.maxY
-            let gridCenter = (teamName.frame.minY + total.frame.maxY) / 2
+            let gridBottom = total.frame.maxY + 4 // Compact totals include padding below the text.
+            let gridCenter = (teamName.frame.minY + gridBottom) / 2
             return abs((top + bottom) / 2 - gridCenter) <= 4
         }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: centered, object: next)], timeout: 5), .completed)
@@ -616,7 +617,7 @@ final class FinalScoreUITests: XCTestCase {
     func testOpeningTheKeypadKeepsAnOlderRoundVisible() {
         launch()
         startMatch("Tarot", players: ["Ada", "Grace", "Linus"])
-        for _ in 0..<30 { press("next") }
+        for _ in 0..<10 { tap("newRoundButton") }
         app.buttons["hideKeypadButton"].tap()
         let rounds = element("roundsViewport")
         let first = app.buttons["score.1.0"]
@@ -650,7 +651,7 @@ final class FinalScoreUITests: XCTestCase {
             guard cell.exists, rounds.exists, grid.exists else { return false }
             let viewport = rounds.frame.intersection(grid.frame).intersection(self.app.frame)
             return !viewport.isEmpty && viewport.insetBy(dx: -1, dy: -1).contains(cell.frame)
-                && cell.frame.height >= 44 && cell.isHittable
+                && cell.frame.height >= 44 - 0.001 && cell.isHittable
         }
         let expectation = XCTNSPredicateExpectation(predicate: visible, object: cell)
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, identifier)
@@ -683,7 +684,7 @@ final class FinalScoreUITests: XCTestCase {
     func testAMatchShowsAsInProgressAndResumesFromTheList() throws {
         launch()
         startMatch("Skyjo", players: ["Ada", "Grace"])
-        press("7", "next", "next")
+        press("7", "next", "next", "next")
 
         backToList()
 
@@ -1006,7 +1007,7 @@ final class FinalScoreUITests: XCTestCase {
         XCTAssertFalse(app.segmentedControls["rotationPicker"].exists, "Scrabble has no Dealer to pass")
         tapStart()
 
-        press("5", "next", "next")
+        press("5", "next", "0", "next")
 
         XCTAssertFalse(app.buttons["dealer.1"].exists)
         XCTAssertFalse(app.buttons["dealer.2"].exists)
@@ -1553,7 +1554,7 @@ final class FinalScoreUITests: XCTestCase {
         hideKeypad()
         XCTAssertEqual(dealer(inRound: 1), "Ada", "Seat 1 deals first")
         app.buttons["score.1.0"].tap()
-        press("1", "next", "next", "next")
+        press("1", "next", "next", "0", "next")
         hideKeypad()
         XCTAssertEqual(dealer(inRound: 2), "Linus", "Counter-clockwise, the deal wraps round to the last seat")
 
@@ -1565,7 +1566,7 @@ final class FinalScoreUITests: XCTestCase {
         XCTAssertEqual(dealer(inRound: 2), "Grace")
 
         app.buttons["score.2.0"].tap()
-        press("2", "next", "next", "next")
+        press("2", "next", "next", "0", "next")
         hideKeypad()
 
         XCTAssertEqual(dealer(inRound: 3), "Ada", "The deal passes on from whoever was handed it")
@@ -1650,8 +1651,9 @@ final class FinalScoreUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["partialTotalsNotice"].exists)
         attachScreenshot(named: "Round 3 started from the + row, \(orientationName)")
 
-        // The keypad's Next still offers New Round at the end of the row.
         press("next")
+        XCTAssertEqual(app.buttons["key.next"].label, "Next")
+        press("0")
         XCTAssertEqual(app.buttons["key.next"].label, "New Round")
         hideKeypad()
         XCTAssertEqual(app.buttons["score.2.0"].value as? String, "0")
@@ -1665,9 +1667,6 @@ final class FinalScoreUITests: XCTestCase {
         attachScreenshot(named: "Ended Match without the + row, \(orientationName)")
     }
 
-    /// Coinche scores like any Game: a new Round opens the keypad on the first
-    /// Team, the user types the Score of the Team that made its contract, and
-    /// starting the next Round gives the other Team its 0.
     private func scoreCoincheRounds() {
         setUpMatch("Coinche", players: ["Ada", "Grace", "Linus", "Marie"])
         dismissNameField()
@@ -1686,9 +1685,12 @@ final class FinalScoreUITests: XCTestCase {
         XCTAssertEqual(app.buttons["score.1.0"].value as? String, "Not scored")
         attachScreenshot(named: "Coinche Round 1 scored for one Team, \(orientationName)")
 
-        // Starting Round 2 gives Ada & Linus their 0. On a small phone the
-        // keypad and its contracts squeeze Round 1 out of the grid: put it
-        // away to read the Score.
+        XCTAssertEqual(app.buttons["key.next"].label, "Next")
+        press("next")
+        XCTAssertTrue(app.buttons["score.1.0"].isSelected)
+        XCTAssertEqual(app.buttons["score.1.0"].value as? String, "Not scored")
+        XCTAssertEqual(app.buttons["key.next"].label, "Next")
+        press("0")
         XCTAssertEqual(app.buttons["key.next"].label, "New Round")
         press("next")
         XCTAssertTrue(app.staticTexts["Ada & Linus · Round 2"].exists, "The keypad is on the first Team")
