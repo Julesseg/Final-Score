@@ -43,12 +43,17 @@ struct ScorepadTests {
         #expect(scorepad.selection == .init(round: round.id, team: grace))
     }
 
-    @Test func nextAfterTheLastTeamStartsANewRoundOnItsFirstTeam() {
+    @Test func nextConfirmsTheLastZeroBeforeOfferingANewRound() {
         var scorepad = Scorepad(match: skyjoMatch())
         scorepad.type(4)
         scorepad.next()
         scorepad.type(9)
         scorepad.next()
+        #expect(scorepad.nextStep == .nextTeam)
+
+        scorepad.next()
+
+        #expect(scorepad.match.rounds.count == 1)
         #expect(scorepad.nextStep == .newRound)
 
         scorepad.next()
@@ -57,6 +62,38 @@ struct ScorepadTests {
         #expect(match.rounds.count == 2)
         #expect(match.rounds[0].points(for: match.teams[2].id) == 0)
         #expect(scorepad.selection == .init(round: match.rounds[1].id, team: match.teams[0].id))
+    }
+
+    @Test func nextSkipsAnExplicitZero() {
+        var match = skyjoMatch()
+        match.setScore(0, for: match.teams[1].id, inRound: match.rounds[0].id)
+        var scorepad = Scorepad(match: match)
+        scorepad.type(4)
+
+        scorepad.next()
+
+        #expect(scorepad.selection?.team == match.teams[2].id)
+    }
+
+    @Test func nextWrapsToAnEarlierGap() {
+        let match = skyjoMatch()
+        var scorepad = Scorepad(match: match)
+        let round = match.rounds[0].id
+        let teams = match.teams
+        scorepad.select(.init(round: round, team: teams[1].id))
+        scorepad.type(0)
+        scorepad.next()
+        #expect(scorepad.selection?.team == teams[2].id)
+        scorepad.enterQuickScore(8)
+        #expect(scorepad.nextStep == .nextTeam)
+
+        scorepad.next()
+
+        #expect(scorepad.selection == .init(round: round, team: teams[0].id))
+        #expect(scorepad.nextStep == .nextTeam)
+        scorepad.type(3)
+        #expect(scorepad.nextStep == .newRound)
+        #expect(teams.map { scorepad.match.rounds[0].points(for: $0.id) } == [3, 0, 8])
     }
 
     @Test func nextAfterTheLastTeamOfAnEarlierRoundPutsTheKeypadAway() {
@@ -149,8 +186,9 @@ struct ScorepadTests {
 
     @Test func deletingTheRoundTheKeypadIsOnPutsItAwayWhenNothingIsLeftToScore() {
         var scorepad = Scorepad(match: skyjoMatch())
-        // Round 1 all zeros, then on to Linus in Round 2.
-        for _ in 0..<5 { scorepad.next() }
+        scorepad.startNewRound()
+        scorepad.next()
+        scorepad.next()
         let secondRound = scorepad.match.rounds[1].id
         #expect(scorepad.selection?.round == secondRound)
 

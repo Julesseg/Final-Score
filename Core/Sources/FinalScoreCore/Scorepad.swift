@@ -81,7 +81,7 @@ public struct Scorepad: Sendable {
     public enum NextStep: Sendable {
         /// Moves to the next Team in the same Round.
         case nextTeam
-        /// Starts a new Round, after the last Team of the last Round.
+        /// Starts a new Round once the Round in play is complete.
         case newRound
         /// Puts the keypad away, after the last Team of an earlier Round or of
         /// an ended Match.
@@ -91,14 +91,15 @@ public struct Scorepad: Sendable {
     /// What Next does from the selected Team.
     public var nextStep: NextStep {
         if teamAfterSelection != nil { return .nextTeam }
-        return !match.isEnded && selection?.round == match.rounds.last?.id ? .newRound : .done
+        return isScoringLiveRound ? .newRound : .done
     }
 
     /// An untouched participating Team gets 0. An absent Team stays absent.
     public mutating func next() {
         guard let current = selection else { return }
+        let step = nextStep
         if match.round(current.round)?.includes(current.team) == true { land() }
-        switch nextStep {
+        switch step {
         case .nextTeam:
             teamAfterSelection.map { select(Position(round: current.round, team: $0)) }
         case .newRound:
@@ -155,12 +156,21 @@ public struct Scorepad: Sendable {
         match.moveTeam(team, to: destination)
     }
 
+    private var isScoringLiveRound: Bool {
+        !match.isEnded && selection?.round == match.rounds.last?.id
+    }
+
     private var teamAfterSelection: Team.ID? {
         guard let selection,
               let round = match.round(selection.round),
               let index = match.teams.firstIndex(where: { $0.id == selection.team })
         else { return nil }
-        return match.teams.dropFirst(index + 1).first { round.includes($0.id) }?.id
+        let following = match.teams.dropFirst(index + 1)
+        guard isScoringLiveRound else {
+            return following.first { round.includes($0.id) }?.id
+        }
+        let order = following + match.teams.prefix(through: index)
+        return order.first { round.includes($0.id) && round.points(for: $0.id) == nil }?.id
     }
 
     private mutating func land() {

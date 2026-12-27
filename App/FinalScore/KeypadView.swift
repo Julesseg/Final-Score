@@ -50,6 +50,7 @@ struct KeypadDock<Content: View, Keypad: View>: View {
                     if isShowingKeypad {
                         ScrollView(.vertical) {
                             keypad(compactKeys, layout, layout == .switchable ? nil : proxy.size.height)
+                                .background(.bar)
                                 .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: proxy.size.height)
@@ -82,6 +83,7 @@ struct KeypadDock<Content: View, Keypad: View>: View {
                                 maximumDockHeight
                             ))
                         }
+                        .background(.bar, ignoresSafeAreaEdges: .bottom)
                         .transition(transition(from: .bottom))
                     }
                 }
@@ -255,7 +257,6 @@ struct KeypadView<Target: KeypadTarget>: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
             keypadWidth = $0
         }
-        .background(.bar)
     }
 
     private var modeButton: some View {

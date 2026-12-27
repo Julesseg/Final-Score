@@ -66,7 +66,9 @@ struct ColumnOrderTests {
         #expect(pad.keypadText == "4")
         pad.type(2)
         #expect(pad.match.rounds[0].points(for: teams[0].id) == 42)
-        #expect(pad.nextStep == .newRound)
+        #expect(pad.nextStep == .nextTeam)
+        pad.next()
+        #expect(pad.selection?.team == teams[1].id)
     }
 
     @Test func movedColumnsAndAccentsSurviveASnapshot() throws {
